@@ -79,10 +79,12 @@ por archivo está en [`api-gimnasio/README.md`](api-gimnasio/README.md#entrenami
 
 Las plantillas, scripts y guías genéricas para desplegar en Amazon están en `api-gimnasio/`:
 
-- [`api-gimnasio/infra/asistente/despliegue.md`](api-gimnasio/infra/asistente/despliegue.md)
+- [`api-gimnasio/infra/asistente/despliegue.md`](api-gimnasio/infra/asistente/despliegue.md): incluye la
+  sección **5.1 Recrear las RDS desde cero** (SQL Server y PostgreSQL/pgvector, secreto e indexado).
 - [`api-gimnasio/infra/asistente/rag.md`](api-gimnasio/infra/asistente/rag.md)
 - [`api-gimnasio/infra/asistente/bedrock.md`](api-gimnasio/infra/asistente/bedrock.md)
 - [`api-gimnasio/Gimnasio.API/serverless.template`](api-gimnasio/Gimnasio.API/serverless.template)
+- [`api-gimnasio/infra/asistente/sqlserver-rds.template.yaml`](api-gimnasio/infra/asistente/sqlserver-rds.template.yaml)
 - [`api-gimnasio/infra/asistente/documentos-rds.template.yaml`](api-gimnasio/infra/asistente/documentos-rds.template.yaml)
 
 El inventario concreto del entorno desplegado (cuenta, usuarios, endpoints y comandos de limpieza) está en el

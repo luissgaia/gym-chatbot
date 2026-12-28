@@ -194,7 +194,10 @@ En AWS usa `ASISTENTE_EMBEDDINGS_PROVEEDOR=bedrock` y Titan v2 con 1024 dimensio
 - [`infra/asistente/rag.md`](infra/asistente/rag.md): corpus, esquema pgvector, embeddings, reindexado y citas.
 - [`infra/asistente/bedrock.md`](infra/asistente/bedrock.md): modelos, permisos y pruebas de Bedrock.
 - [`infra/asistente/politicas/README.md`](infra/asistente/politicas/README.md): políticas IAM y usuario `sandbox`.
-- `Gimnasio.API/serverless.template` y `infra/asistente/documentos-rds.template.yaml`: plantillas CloudFormation/SAM.
+- `Gimnasio.API/serverless.template`, `infra/asistente/sqlserver-rds.template.yaml` y
+  `infra/asistente/documentos-rds.template.yaml`: plantillas CloudFormation/SAM.
+- `infra/asistente/despliegue.md` sección **5.1**: pasos para recrear desde cero las RDS SQL Server y
+  PostgreSQL/pgvector si se eliminaron, actualizar el secreto y reindexar.
 - `deploy/deploy.sh`: empaquetado y despliegue de la API.
 
 No se guardan secretos ni cadenas de conexión en el repositorio.

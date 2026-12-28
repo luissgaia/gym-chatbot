@@ -1,0 +1,112 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  SQL Server Express en RDS para la bitácora del gimnasio (base Gimnasio, tabla Bitacora).
+  Crea subnet group, security group, instancia RDS y parámetro SSM con el endpoint.
+  El esquema y los datos se crean después con deploy/sql/01_esquema.sql (o arrancando
+  Gimnasio.API con DB_PROVIDER=sqlserver y DB_SEED=true).
+
+Parameters:
+  NombreProyecto:
+    Type: String
+    Default: gimnasio
+  Entorno:
+    Type: String
+    Default: dev
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Al menos dos subredes en AZ diferentes para el DB subnet group.
+  CidrOrigen:
+    Type: String
+    Default: 10.0.0.0/8
+    Description: >-
+      CIDR permitido hacia el puerto 1433. En sandbox con acceso desde tu equipo usa
+      tu IP pública /32; en producción deja solo la VPC de la Lambda.
+  PubliclyAccessible:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: 'true solo para pruebas/sandbox; en producción déjalo false.'
+  UsuarioMaestro:
+    Type: String
+    Default: gimnasioadmin
+    Description: Usuario maestro de SQL Server (no usar sa, admin, root ni administrator).
+  ClaveMaestra:
+    Type: String
+    NoEcho: true
+    MinLength: 8
+    Description: Contraseña del usuario maestro (mayúsculas, minúsculas, número y símbolo).
+  ClaseInstancia:
+    Type: String
+    Default: db.t3.micro
+  AlmacenamientoGb:
+    Type: Number
+    Default: 20
+
+Resources:
+  SecurityGroupSql:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Acceso SQL Server para la bitacora del gimnasio
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 1433
+          ToPort: 1433
+          CidrIp: !Ref CidrOrigen
+          Description: Acceso a SQL Server (reindexado y API; restringir en produccion)
+
+  SubnetGroupSql:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subredes para la base de bitacora del gimnasio
+      SubnetIds: !Ref SubnetIds
+
+  InstanciaSql:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      DBInstanceIdentifier: !Sub '${NombreProyecto}-sql-${Entorno}'
+      Engine: sqlserver-ex
+      LicenseModel: license-included
+      DBInstanceClass: !Ref ClaseInstancia
+      AllocatedStorage: !Ref AlmacenamientoGb
+      StorageType: gp2
+      StorageEncrypted: true
+      MasterUsername: !Ref UsuarioMaestro
+      MasterUserPassword: !Ref ClaveMaestra
+      DBSubnetGroupName: !Ref SubnetGroupSql
+      VPCSecurityGroups:
+        - !Ref SecurityGroupSql
+      PubliclyAccessible: !Ref PubliclyAccessible
+      BackupRetentionPeriod: 1
+      AutoMinorVersionUpgrade: true
+      DeleteAutomatedBackups: true
+      CopyTagsToSnapshot: false
+      Tags:
+        - Key: Proyecto
+          Value: !Ref NombreProyecto
+        - Key: Entorno
+          Value: !Ref Entorno
+
+  ParametroEndpoint:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/gimnasio/sqlserver/${Entorno}/endpoint'
+      Type: String
+      Value: !GetAtt InstanciaSql.Endpoint.Address
+      Description: Endpoint de RDS SQL Server para la bitacora del gimnasio
+
+Outputs:
+  Endpoint:
+    Description: Host de SQL Server en RDS.
+    Value: !GetAtt InstanciaSql.Endpoint.Address
+  Puerto:
+    Value: !GetAtt InstanciaSql.Endpoint.Port
+  SecurityGroupId:
+    Value: !Ref SecurityGroupSql
+  CadenaConexionEjemplo:
+    Description: Cadena de ejemplo; sustituye la contraseña y crea la base Gimnasio.
+    Value: !Sub 'Server=${InstanciaSql.Endpoint.Address},1433;Database=Gimnasio;User Id=${UsuarioMaestro};Password=<password>;TrustServerCertificate=True;Encrypt=True;'

@@ -8,7 +8,7 @@ Description: >-
 Parameters:
   NombreProyecto:
     Type: String
-    Default: Gimnasio
+    Default: gimnasio
   Entorno:
     Type: String
     Default: dev
@@ -44,9 +44,9 @@ Parameters:
     Default: db.t4g.micro
   VersionMotor:
     Type: String
-    Default: '16.4'
+    Default: '16.11'
     Description: >-
-      Versión de PostgreSQL en RDS que incluya pgvector. Si la región no ofrece 16.4,
+      Versión de PostgreSQL en RDS que incluya pgvector. Si la región no ofrece 16.11,
       consulta aws rds describe-db-engine-versions --engine postgres y pásala aquí.
   AlmacenamientoGb:
     Type: Number
@@ -73,8 +73,8 @@ Resources:
 
   InstanciaDocumentos:
     Type: AWS::RDS::DBInstance
-    DeletionPolicy: Snapshot
-    UpdateReplacePolicy: Snapshot
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
     Properties:
       DBInstanceIdentifier: !Sub '${NombreProyecto}-documentos-${Entorno}'
       Engine: postgres

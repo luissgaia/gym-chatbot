@@ -84,18 +84,48 @@ aws ec2 describe-subnets --profile gimnasio-dev --region us-east-1 \
 
 ## 4. Base de datos de bitácora (SQL Server)
 
-1. Crea una instancia RDS SQL Server (o usa una existente en la VPC) con base `Gimnasio`.
-2. Aplica el esquema y, si quieres datos de ejemplo, el seed:
-   ```bash
-   sqlcmd -S <host>,1433 -U <usuario> -P <password> -d Gimnasio -i deploy/sql/01_esquema.sql
-   sqlcmd -S <host>,1433 -U <usuario> -P <password> -d Gimnasio -i deploy/sql/02_seed_bitacora.sql
-   ```
-3. Cadena Npgsql/SqlClient para el secreto:
-   `Server=<host>,1433;Database=Gimnasio;User Id=<usuario>;Password=<password>;TrustServerCertificate=True`
+Despliega la plantilla `infra/asistente/sqlserver-rds.template.yaml` (crea subnet group, security group,
+instancia RDS SQL Server Express y parámetro SSM con el endpoint):
 
-## 5. PostgreSQL con pgvector (RDS)
+```bash
+aws cloudformation deploy \
+  --template-file infra/asistente/sqlserver-rds.template.yaml \
+  --stack-name Gimnasio-SQL-dev \
+  --profile gimnasio-dev --region us-east-1 \
+  --parameter-overrides \
+    NombreProyecto=gimnasio \
+    Entorno=dev \
+    VpcId=<vpc-id> \
+    SubnetIds=<subnet-a>,<subnet-b> \
+    CidrOrigen=<tu-ip-publica>/32 \
+    PubliclyAccessible=true \
+    UsuarioMaestro=gimnasioadmin \
+    ClaveMaestra='<password-fuerte-con-mayusculas-numeros-y-simbolo>'
+```
 
-Despliega la plantilla incluida en `infra/asistente/documentos-rds.template.yaml`:
+- Para pruebas desde tu equipo: `PubliclyAccessible=true` y `CidrOrigen=<tu-ip>/32`.
+- Para producción: `PubliclyAccessible=false` y `CidrOrigen=<cidr-de-la-vpc>`.
+- Salidas del stack: `Endpoint`, `Puerto`, `SecurityGroupId` y `CadenaConexionEjemplo`.
+- La plantilla **no** crea la base `Gimnasio`; créala con una de estas opciones (la primera también crea la
+  tabla `Bitacora` y siembra 39 movimientos de ejemplo):
+  ```bash
+  # Opción A: arrancando la API local contra el RDS nuevo (EnsureCreated + seed)
+  cd api-gimnasio
+  DB_PROVIDER=sqlserver DB_SEED=true \
+  DB_CONNECTION_STRING='Server=<sql-endpoint>,1433;Database=Gimnasio;User Id=gimnasioadmin;Password=<pass>;TrustServerCertificate=True;Encrypt=True;' \
+    dotnet run --project Gimnasio.API
+
+  # Opción B: con sqlcmd (esquema y seed incluidos en deploy/sql/)
+  sqlcmd -S <sql-endpoint>,1433 -U gimnasioadmin -P '<pass>' -Q "CREATE DATABASE Gimnasio"
+  sqlcmd -S <sql-endpoint>,1433 -U gimnasioadmin -P '<pass>' -d Gimnasio -i deploy/sql/01_esquema.sql
+  sqlcmd -S <sql-endpoint>,1433 -U gimnasioadmin -P '<pass>' -d Gimnasio -i deploy/sql/02_seed_bitacora.sql
+  ```
+- Cadena de conexión para el secreto:
+  `Server=<sql-endpoint>,1433;Database=Gimnasio;User Id=gimnasioadmin;Password=<pass>;TrustServerCertificate=True;Encrypt=True;`
+
+## 5. PostgreSQL con pgvector (RAG documental)
+
+Despliega la plantilla `infra/asistente/documentos-rds.template.yaml`:
 
 ```bash
 aws cloudformation deploy \
@@ -103,24 +133,73 @@ aws cloudformation deploy \
   --stack-name Gimnasio-Documentos-dev \
   --profile gimnasio-dev --region us-east-1 \
   --parameter-overrides \
+    NombreProyecto=gimnasio \
+    Entorno=dev \
     VpcId=<vpc-id> \
     SubnetIds=<subnet-a>,<subnet-b> \
     CidrOrigen=<tu-ip-publica>/32 \
     PubliclyAccessible=true \
+    UsuarioMaestro=gimnasio \
     ClaveMaestra='<password-fuerte-sin-caracteres-problematicos>' \
-    VersionMotor=16.4
+    VersionMotor=16.11
 ```
 
 - Para reindexar desde tu equipo en sandbox: `PubliclyAccessible=true` y `CidrOrigen=<tu-ip>/32`.
 - Para producción: `PubliclyAccessible=false` y `CidrOrigen=<cidr-de-la-vpc>`.
-- La plantilla crea la instancia PostgreSQL, el DB subnet group, el security group, el parámetro SSM
-  `/gimnasio/documentos/dev/endpoint` y los outputs `Endpoint`, `Puerto`, `NombreBaseDatos`.
+- La plantilla crea la instancia PostgreSQL (`gimnasio-documentos-dev`), el DB subnet group, el security group,
+  el parámetro SSM `/gimnasio/documentos/dev/endpoint` y los outputs `Endpoint`, `Puerto`, `NombreBaseDatos`.
 - La extensión `vector` y las tablas `asistente_documento_chunks` / `_meta` las crea automáticamente
-  `Gimnasio.Docs` al reindexar (ejecuta `CREATE EXTENSION IF NOT EXISTS vector;`).
-  Si tu versión de RDS no permite crearla con el usuario maestro, hazlo con un usuario con `rds_superuser`.
-- Si `VersionMotor=16.4` no está disponible en la región:
+  `Gimnasio.Docs` al reindexar (`CREATE EXTENSION IF NOT EXISTS vector;`).
+- Si `VersionMotor=16.11` no está disponible en la región:
   `aws rds describe-db-engine-versions --engine postgres --query 'DBEngineVersions[].EngineVersion'`
   y pasa una versión 16.x/17.x que RDS ofrezca con pgvector.
+- Cadena de conexión para el secreto:
+  `Host=<pg-endpoint>;Port=5432;Database=gimnasio_documentos;Username=gimnasio;Password=<pass>;SSL Mode=Require;Trust Server Certificate=true`
+
+### 5.1 Recrear las RDS desde cero (si se eliminaron o apagaron definitivamente)
+
+Las instancias RDS de práctica pueden eliminarse para no pagar cómputo/almacenamiento. Para generarlas de nuevo:
+
+```bash
+# 1) Recrear las dos instancias (sustituye VPC, subredes, tu IP y contraseñas)
+aws cloudformation deploy --template-file infra/asistente/sqlserver-rds.template.yaml \
+  --stack-name Gimnasio-SQL-dev --profile gimnasio-dev --region us-east-1 \
+  --parameter-overrides NombreProyecto=gimnasio Entorno=dev VpcId=<vpc-id> \
+    SubnetIds=<subnet-a>,<subnet-b> CidrOrigen=<tu-ip>/32 PubliclyAccessible=true \
+    UsuarioMaestro=gimnasioadmin ClaveMaestra='<password-sql>'
+
+aws cloudformation deploy --template-file infra/asistente/documentos-rds.template.yaml \
+  --stack-name Gimnasio-Documentos-dev --profile gimnasio-dev --region us-east-1 \
+  --parameter-overrides NombreProyecto=gimnasio Entorno=dev VpcId=<vpc-id> \
+    SubnetIds=<subnet-a>,<subnet-b> CidrOrigen=<tu-ip>/32 PubliclyAccessible=true \
+    UsuarioMaestro=gimnasio ClaveMaestra='<password-pg>' VersionMotor=16.11
+
+# 2) Leer los endpoints nuevos
+aws cloudformation describe-stacks --stack-name Gimnasio-SQL-dev --profile gimnasio-dev --region us-east-1 \
+  --query 'Stacks[0].Outputs[?OutputKey==`Endpoint`].OutputValue' --output text
+aws cloudformation describe-stacks --stack-name Gimnasio-Documentos-dev --profile gimnasio-dev --region us-east-1 \
+  --query 'Stacks[0].Outputs[?OutputKey==`Endpoint`].OutputValue' --output text
+
+# 3) Inicializar SQL Server (crea base Gimnasio, tabla Bitacora y seed)
+cd api-gimnasio
+DB_PROVIDER=sqlserver DB_SEED=true \
+DB_CONNECTION_STRING='Server=<sql-endpoint>,1433;Database=Gimnasio;User Id=gimnasioadmin;Password=<password-sql>;TrustServerCertificate=True;Encrypt=True;' \
+  dotnet run --project Gimnasio.API   # esperar a que arranque y Ctrl+C
+
+# 4) Actualizar el secreto gimnasio/dev/app con las dos cadenas nuevas
+aws secretsmanager put-secret-value --secret-id gimnasio/dev/app --profile gimnasio-dev --region us-east-1 \
+  --secret-string '{"DB_CONNECTION_STRING":"Server=<sql-endpoint>,1433;Database=Gimnasio;User Id=gimnasioadmin;Password=<password-sql>;TrustServerCertificate=True;Encrypt=True;","ASISTENTE_DOCUMENTOS_CONEXION":"Host=<pg-endpoint>;Port=5432;Database=gimnasio_documentos;Username=gimnasio;Password=<password-pg>;SSL Mode=Require;Trust Server Certificate=true"}'
+
+# 5) Reindexar pgvector (mismo proveedor/modelo/dimensión que usa la Lambda)
+ASISTENTE_DOCUMENTOS_CONEXION='Host=<pg-endpoint>;Port=5432;Database=gimnasio_documentos;Username=gimnasio;Password=<password-pg>;SSL Mode=Require;Trust Server Certificate=true' \
+ASISTENTE_EMBEDDINGS_PROVEEDOR=local ASISTENTE_EMBEDDINGS_DIMENSIONES=1024 \
+  ./infra/asistente/reindexar-documentos.sh
+```
+
+La Lambda lee el secreto en un arranque en frío; si ya estaba desplegada, fuerza un nuevo arranque
+(por ejemplo `aws lambda update-function-configuration --function-name Gimnasio-Api-dev --description "secret-rotated"`).
+Si eliminaste también los stacks de RDS con `aws cloudformation delete-stack`, los security groups y subnet
+groups creados por las plantillas se eliminan y se vuelven a crear en el siguiente despliegue.
 
 También puedes usar Docker localmente para pruebas (ver `rag.md`).
 
