@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <AWSProjectType>Lambda</AWSProjectType>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Amazon.Lambda.AspNetCoreServer" Version="10.2.1" />
+    <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="4.0.101.3" />
+    <PackageReference Include="AWSSDK.SecretsManager" Version="4.0.100.26" />
+    <PackageReference Include="AWSSDK.SimpleSystemsManagement" Version="4.1.2.4" />
+    <PackageReference Include="AWSSDK.BedrockRuntime" Version="4.1.1.4" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gimnasio.CORE\Gimnasio.CORE.csproj" />
+    <ProjectReference Include="..\Gimnasio.SERVICES\Gimnasio.SERVICES.csproj" />
+    <ProjectReference Include="..\Gimnasio.INFRASTRUCTURE\Gimnasio.INFRASTRUCTURE.csproj" />
+  </ItemGroup>
+
+</Project>

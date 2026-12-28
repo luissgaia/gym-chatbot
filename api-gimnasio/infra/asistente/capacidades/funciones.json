@@ -1,0 +1,17 @@
+{
+  "version": "2026-12-28",
+  "nota": "Funciones operativas del gimnasio que generan registros de bitácora consultables.",
+  "funciones": {
+    "F01": { "nombre": "Registrar cierre de jornada", "modulo": "inicio" },
+    "F02": { "nombre": "Altas, cambios y bajas de socios", "modulo": "socios" },
+    "F03": { "nombre": "Renovaciones, cambios de plan y cancelaciones de membresía", "modulo": "membresias" },
+    "F04": { "nombre": "Cobros, reembolsos y facturación", "modulo": "pagos" },
+    "F05": { "nombre": "Programación de clases, reservas y cancelaciones", "modulo": "clases" },
+    "F06": { "nombre": "Asignación de entrenadores, horarios y evaluaciones", "modulo": "entrenadores" },
+    "F07": { "nombre": "Registro de accesos y faltas", "modulo": "asistencia" },
+    "F08": { "nombre": "Creación, asignación y actualización de rutinas", "modulo": "rutinas" },
+    "F09": { "nombre": "Planes nutricionales, dietas y mediciones", "modulo": "nutricion" },
+    "F10": { "nombre": "Equipos, fallas y mantenimiento", "modulo": "inventario" },
+    "F11": { "nombre": "Consulta de bitácora", "modulo": "bitacora" }
+  }
+}

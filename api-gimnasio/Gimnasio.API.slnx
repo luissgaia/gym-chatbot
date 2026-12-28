@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Gimnasio.API/Gimnasio.API.csproj" />
+  <Project Path="Gimnasio.CORE/Gimnasio.CORE.csproj" />
+  <Project Path="Gimnasio.Docs/Gimnasio.Docs.csproj" />
+  <Project Path="Gimnasio.INFRASTRUCTURE/Gimnasio.INFRASTRUCTURE.csproj" />
+  <Project Path="Gimnasio.SERVICES/Gimnasio.SERVICES.csproj" />
+  <Project Path="Gimnasio.TESTS/Gimnasio.TESTS.csproj" />
+</Solution>

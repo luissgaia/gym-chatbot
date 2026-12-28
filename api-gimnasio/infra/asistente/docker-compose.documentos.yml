@@ -1,0 +1,30 @@
+# PostgreSQL + pgvector para el RAG documental del asistente del gimnasio.
+#
+# Uso local:
+#   docker compose -f infra/asistente/docker-compose.documentos.yml up -d
+#   ./infra/asistente/reindexar-documentos.sh
+#
+# Puerto host 5433 para no chocar con PostgreSQL locales.
+# En AWS se reemplaza por RDS PostgreSQL (o EC2) con la extensión vector.
+name: gimnasio-documentos-local
+
+services:
+  docs-pgvector:
+    image: pgvector/pgvector:pg16
+    container_name: gimnasio-docs-pgvector
+    environment:
+      POSTGRES_USER: gimnasio
+      POSTGRES_PASSWORD: gimnasio_local_2026
+      POSTGRES_DB: gimnasio_documentos
+    ports:
+      - "5433:5432"
+    volumes:
+      - gimnasio-docs-pgvector-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gimnasio -d gimnasio_documentos"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  gimnasio-docs-pgvector-data:

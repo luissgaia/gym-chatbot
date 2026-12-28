@@ -1,0 +1,198 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  Pulso Gym - API .NET 10 sobre Lambda con API Gateway REST en modo proxy.
+  Incluye bitácora en SQL Server, asistente determinístico y RAG documental
+  con Bedrock + PostgreSQL/pgvector (conexiones y contraseñas en Secrets Manager).
+
+Parameters:
+  NombreProyecto:
+    Type: String
+    Default: Gimnasio
+  Entorno:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, qa, prod]
+  AspNetCoreEnvironment:
+    Type: String
+    Default: Production
+    AllowedValues: [Development, Staging, QA, Production]
+  UsarVpc:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: >-
+      'true' adjunta la Lambda a la VPC (recomendado en producción con RDS privado
+      y NAT/endpoints). 'false' despliega la Lambda fuera de VPC para sandbox con
+      RDS público y acceso directo a SSM/Bedrock/Secrets.
+  SubnetIds:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Subredes de la VPC (obligatorio si UsarVpc=true).
+  SecurityGroupIds:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Security groups de la Lambda (obligatorio si UsarVpc=true).
+  SecretName:
+    Type: String
+    Default: gimnasio/dev/app
+    Description: >-
+      Nombre del secreto en Secrets Manager con JSON plano:
+      {"DB_CONNECTION_STRING":"...","ASISTENTE_DOCUMENTOS_CONEXION":"Host=...;Port=5432;Database=gimnasio_documentos;Username=gimnasio;Password=..."}
+  CorsOrigins:
+    Type: String
+    Default: ''
+    Description: Orígenes permitidos separados por coma (ej. https://gym.example.com). Vacío = cualquiera (solo desarrollo).
+  AsistenteModo:
+    Type: String
+    Default: deterministico
+    AllowedValues: [deterministico, llm, mock]
+  AsistenteModelo:
+    Type: String
+    Default: us.amazon.nova-lite-v1:0
+  AsistenteEmbeddingsProveedor:
+    Type: String
+    Default: local
+    AllowedValues: [local, bedrock]
+    Description: >-
+      Proveedor de embeddings del RAG. 'local' no requiere Bedrock y sirve para
+      cuentas Free/sandbox; 'bedrock' usa Titan v2 (debe coincidir al reindexar).
+  AsistenteEmbeddingsModelo:
+    Type: String
+    Default: amazon.titan-embed-text-v2:0
+  AsistenteEmbeddingsDimensiones:
+    Type: Number
+    Default: 1024
+  AsistenteDocumentosDistanciaMaxima:
+    Type: Number
+    Default: '0.95'
+    Description: >-
+      Umbral de distancia coseno del RAG. Usar 0.95 con embeddings locales
+      (proveedor local) y 0.45-0.55 con Bedrock Titan.
+    MinValue: 0
+    MaxValue: 1
+  MemoriaMb:
+    Type: Number
+    Default: 1024
+  TimeoutSegundos:
+    Type: Number
+    Default: 30
+    MaxValue: 30
+  DiasRetencionLogs:
+    Type: Number
+    Default: 30
+
+Conditions:
+  UsarVpc: !Equals [!Ref UsarVpc, 'true']
+
+Resources:
+  GimnasioApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${NombreProyecto}-Api-${Entorno}'
+      Handler: Gimnasio.API::Gimnasio.API.LambdaEntryPoint::FunctionHandlerAsync
+      Runtime: dotnet10
+      CodeUri: ''
+      MemorySize: !Ref MemoriaMb
+      Timeout: !Ref TimeoutSegundos
+      Architectures:
+        - x86_64
+      Tracing: Active
+      VpcConfig: !If
+        - UsarVpc
+        - SubnetIds: !Ref SubnetIds
+          SecurityGroupIds: !Ref SecurityGroupIds
+        - !Ref AWS::NoValue
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - AWSLambdaVPCAccessExecutionRole
+        - AWSXrayWriteOnlyAccess
+        # Un solo secreto JSON por ambiente con las cadenas de conexión.
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource:
+                - Fn::Sub:
+                    - 'arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${Secreto}*'
+                    - Secreto: !Ref SecretName
+        # Configuración del asistente en SSM Parameter Store: solo lectura.
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - ssm:GetParameter
+                - ssm:GetParameters
+                - ssm:GetParametersByPath
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/gimnasio/asistente/${Entorno}'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/gimnasio/asistente/${Entorno}/*'
+        # Bedrock: narración Nova y embeddings Titan v2. Sin administración de modelos.
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-*'
+                - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.titan-embed-*'
+                - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-*'
+                - !Sub 'arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/global.amazon.nova-*'
+      Environment:
+        Variables:
+          ASPNETCORE_ENVIRONMENT: !Ref AspNetCoreEnvironment
+          DB_PROVIDER: sqlserver
+          DB_SEED: 'false'
+          Secretos__Nombres: !Ref SecretName
+          ASISTENTE_CONFIG_FUENTE: ssm
+          AWS_SSM_PREFIX: !Sub '/gimnasio/asistente/${Entorno}'
+          AWS_SSM_REGION: !Ref 'AWS::Region'
+          ASISTENTE_MODO: !Ref AsistenteModo
+          ASISTENTE_BEDROCK_MODEL_ID: !Ref AsistenteModelo
+          ASISTENTE_BEDROCK_REGION: !Ref 'AWS::Region'
+          ASISTENTE_TEMPERATURE: '0'
+          ASISTENTE_MAX_TOKENS: '800'
+          ASISTENTE_TIMEOUT_SECONDS: '12'
+          ASISTENTE_RATE_LIMIT_PERMIT: '20'
+          ASISTENTE_DOCUMENTOS_TABLA: asistente_documento_chunks
+          ASISTENTE_DOCUMENTOS_DISTANCIA_MAXIMA: !Sub '${AsistenteDocumentosDistanciaMaxima}'
+          ASISTENTE_DOCUMENTOS_TIMEOUT_SECONDS: '8'
+          ASISTENTE_EMBEDDINGS_PROVEEDOR: !Ref AsistenteEmbeddingsProveedor
+          ASISTENTE_EMBEDDINGS_MODEL_ID: !Ref AsistenteEmbeddingsModelo
+          ASISTENTE_EMBEDDINGS_DIMENSIONES: !Sub '${AsistenteEmbeddingsDimensiones}'
+          CORS_ORIGINS: !Ref CorsOrigins
+      Events:
+        ProxyResource:
+          Type: Api
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+        RootResource:
+          Type: Api
+          Properties:
+            Path: /
+            Method: ANY
+      Tags:
+        Proyecto: !Ref NombreProyecto
+        Entorno: !Ref Entorno
+
+  GrupoLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${NombreProyecto}-Api-${Entorno}'
+      RetentionInDays: !Ref DiasRetencionLogs
+
+Outputs:
+  ApiUrl:
+    Description: URL base de la API (debe terminar en /api/).
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/api/'
+  UrlBaseSinApi:
+    Description: URL base de API Gateway sin /api/ (diagnóstico del proxy).
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/'
+  FunctionName:
+    Value: !Ref GimnasioApiFunction
+  LambdaRoleArn:
+    Description: Rol de ejecución creado por SAM; úsalo como referencia de permisos.
+    Value: !GetAtt GimnasioApiFunctionRole.Arn

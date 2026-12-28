@@ -1,0 +1,21 @@
+{
+  "version": "2026-12-28",
+  "capacidades": {
+    "CONSULTA_BITACORA": {
+      "nombre": "Resumen, conteo y detalle de acciones registradas en bitácora",
+      "nota": "Filtra por usuario, módulo, entidad, operación, texto y periodo. Los datos salen de la tabla Bitacora."
+    },
+    "DOCUMENTAL_EJERCICIOS_DIETAS": {
+      "nombre": "Consultas sobre ejercicios, cómo se hacen, beneficios, rutinas y dietas",
+      "nota": "RAG con pgvector y embeddings de Bedrock Titan v2; fallback léxico sobre docs/biblioteca. Las citas incluyen documento, sección, página y extracto."
+    },
+    "NAVEGACION_MODULOS": {
+      "nombre": "Navegación guiada a módulos y acciones de la app",
+      "nota": "Indica módulo y ruta; no ejecuta la acción."
+    },
+    "SUGERENCIAS": {
+      "nombre": "Sugerencias de consulta",
+      "nota": "Ejemplos de preguntas de bitácora, documentales y navegación."
+    }
+  }
+}

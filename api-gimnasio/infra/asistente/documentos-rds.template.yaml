@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  PostgreSQL administrado en RDS con extensión pgvector para el RAG documental del
+  asistente de Pulso Gym. Crea subred DB, security group, instancia RDS y parámetro SSM
+  con el endpoint. La extensión vector y las tablas las crea Gimnasio.Docs al reindexar
+  (o manualmente con CREATE EXTENSION vector;).
+
+Parameters:
+  NombreProyecto:
+    Type: String
+    Default: Gimnasio
+  Entorno:
+    Type: String
+    Default: dev
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Al menos dos subredes en AZ diferentes para el DB subnet group.
+  CidrOrigen:
+    Type: String
+    Default: 10.0.0.0/8
+    Description: >-
+      CIDR permitido hacia el puerto 5432. En sandbox con reindexado desde tu equipo,
+      usa tu IP pública /32; en producción deja solo la VPC de la Lambda.
+  PubliclyAccessible:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: 'true solo para reindexar desde local en sandbox; en producción déjalo false.'
+  NombreBaseDatos:
+    Type: String
+    Default: gimnasio_documentos
+  UsuarioMaestro:
+    Type: String
+    Default: gimnasio
+  ClaveMaestra:
+    Type: String
+    NoEcho: true
+    MinLength: 12
+    Description: Contraseña del usuario maestro (mínimo 12 caracteres, sin / @ " espacio).
+  ClaseInstancia:
+    Type: String
+    Default: db.t4g.micro
+  VersionMotor:
+    Type: String
+    Default: '16.4'
+    Description: >-
+      Versión de PostgreSQL en RDS que incluya pgvector. Si la región no ofrece 16.4,
+      consulta aws rds describe-db-engine-versions --engine postgres y pásala aquí.
+  AlmacenamientoGb:
+    Type: Number
+    Default: 20
+
+Resources:
+  SecurityGroupDocumentos:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Acceso PostgreSQL pgvector para el asistente del gimnasio
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          CidrIp: !Ref CidrOrigen
+          Description: Acceso a PostgreSQL de reindexado y de la Lambda (ajustar CIDR)
+
+  SubnetGroupDocumentos:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subredes privadas para gimnasio_documentos
+      SubnetIds: !Ref SubnetIds
+
+  InstanciaDocumentos:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: !Sub '${NombreProyecto}-documentos-${Entorno}'
+      Engine: postgres
+      EngineVersion: !Ref VersionMotor
+      DBInstanceClass: !Ref ClaseInstancia
+      AllocatedStorage: !Ref AlmacenamientoGb
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: !Ref NombreBaseDatos
+      MasterUsername: !Ref UsuarioMaestro
+      MasterUserPassword: !Ref ClaveMaestra
+      DBSubnetGroupName: !Ref SubnetGroupDocumentos
+      VPCSecurityGroups:
+        - !Ref SecurityGroupDocumentos
+      PubliclyAccessible: !Ref PubliclyAccessible
+      BackupRetentionPeriod: 7
+      AutoMinorVersionUpgrade: true
+      DeleteAutomatedBackups: false
+      CopyTagsToSnapshot: true
+      Tags:
+        - Key: Proyecto
+          Value: !Ref NombreProyecto
+        - Key: Entorno
+          Value: !Ref Entorno
+
+  ParametroEndpoint:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub '/gimnasio/documentos/${Entorno}/endpoint'
+      Type: String
+      Value: !GetAtt InstanciaDocumentos.Endpoint.Address
+      Description: Endpoint de RDS PostgreSQL pgvector para el RAG del asistente
+
+Outputs:
+  Endpoint:
+    Description: Host de PostgreSQL en RDS.
+    Value: !GetAtt InstanciaDocumentos.Endpoint.Address
+  Puerto:
+    Value: !GetAtt InstanciaDocumentos.Endpoint.Port
+  NombreBaseDatos:
+    Value: !Ref NombreBaseDatos
+  SecurityGroupId:
+    Description: Agrega este security group como origen permitido en la VPC si la Lambda está en otra SG.
+    Value: !Ref SecurityGroupDocumentos
+  CadenaConexionEjemplo:
+    Description: Cadena Npgsql de ejemplo; sustituye la contraseña en Secrets Manager.
+    Value: !Sub 'Host=${InstanciaDocumentos.Endpoint.Address};Port=5432;Database=${NombreBaseDatos};Username=${UsuarioMaestro};Password=<password>;SSL Mode=Require;Trust Server Certificate=true'

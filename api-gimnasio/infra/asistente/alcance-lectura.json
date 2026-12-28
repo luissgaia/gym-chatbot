@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "actualizado": "2026-12-28",
+  "nota": "Módulos habilitados en la administración del gimnasio. El asistente puede consultar bitácora y documentación para estos módulos.",
+  "modulos": [
+    "inicio",
+    "socios",
+    "membresias",
+    "pagos",
+    "clases",
+    "entrenadores",
+    "asistencia",
+    "rutinas",
+    "nutricion",
+    "inventario",
+    "bitacora"
+  ]
+}

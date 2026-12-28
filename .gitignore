@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.angular/
+out-tsc/
+coverage/
+bin/
+obj/
+TestResults/
+.vs/
+*.user
+*.suo
+deploy/.env
+infra/asistente/.credentials-asistente
+appsettings.Development.json
+.DS_Store
