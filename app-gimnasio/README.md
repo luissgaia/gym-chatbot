@@ -114,8 +114,8 @@ npx ng build --configuration development   # para probar contra localhost:53129
 `environment.prod.ts` a la URL pública de la API desplegada. Si publicas el frontend y la API bajo el mismo
 dominio, puedes cambiarla por `/api/`.
 
-Los datos de cuenta, endpoints concretos, usuarios y comandos de limpieza del entorno desplegado están en el
-repositorio privado del proyecto (no se versionan en este repositorio público).
+Los datos de cuenta, endpoints concretos, usuarios y comandos de limpieza del entorno desplegado no se
+versionan en este repositorio.
 
 ## Páginas (10 módulos + bitácora)
 

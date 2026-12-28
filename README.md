@@ -18,8 +18,7 @@ Más capturas de todos los módulos en [`app-gimnasio/README.md`](app-gimnasio/R
 ## Configuración local y accesos
 
 Este repositorio es público y **no versiona datos de cuentas, usuarios, endpoints internos ni credenciales**.
-El detalle de usuarios, perfiles, cuentas y recursos del proyecto se mantiene en un repositorio privado
-aparte, fuera de este monorepo.
+La configuración sensible (perfiles AWS, usuarios, endpoints y accesos) se gestiona fuera del repositorio.
 
 Para trabajar en local:
 
@@ -87,8 +86,8 @@ Las plantillas, scripts y guías genéricas para desplegar en Amazon están en `
 - [`api-gimnasio/infra/asistente/sqlserver-rds.template.yaml`](api-gimnasio/infra/asistente/sqlserver-rds.template.yaml)
 - [`api-gimnasio/infra/asistente/documentos-rds.template.yaml`](api-gimnasio/infra/asistente/documentos-rds.template.yaml)
 
-El inventario concreto del entorno desplegado (cuenta, usuarios, endpoints y comandos de limpieza) está en el
-repositorio privado del proyecto, no aquí.
+El inventario concreto del entorno desplegado (cuenta, usuarios, endpoints y comandos de limpieza) no se
+versiona en este repositorio.
 
 ## Pruebas
 

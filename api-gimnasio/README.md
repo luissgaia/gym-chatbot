@@ -186,8 +186,8 @@ En AWS usa `ASISTENTE_EMBEDDINGS_PROVEEDOR=bedrock` y Titan v2 con 1024 dimensio
 
 ## Documentación de infraestructura AWS
 
-- El inventario concreto del entorno desplegado (cuenta, endpoints, usuarios y limpieza) vive en el
-  repositorio privado del proyecto, no en este repositorio público.
+- El inventario concreto del entorno desplegado (cuenta, endpoints, usuarios y limpieza) no se versiona en
+  este repositorio.
 - [`infra/asistente/despliegue.md`](infra/asistente/despliegue.md): guía completa de recursos a crear en Amazon
   (usuario IAM `sandbox` administrador, SSM, Secrets Manager, RDS SQL Server, RDS PostgreSQL pgvector,
   Bedrock, Lambda/API Gateway, S3/CloudFront y verificación).
